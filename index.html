@@ -1,168 +1,77 @@
-<!DOCTYPE html>
-<html lang="id">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>LDR Photobooth Kita</title>
-    <script src="https://unpkg.com/peerjs@1.5.2/dist/peerjs.min.js"></script>
-    <style>
-        :root {
-            --bg-color: #fce4ec;
-            --main-color: #e91e63;
-            --text-color: #333;
-        }
-        body {
-            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
-            background-color: var(--bg-color);
-            margin: 0;
-            padding: 20px;
+
+            color: var(--text-color);
             display: flex;
             flex-direction: column;
             align-items: center;
-            color: var(--text-color);
+            min-height: 100vh;
         }
-        .header { text-align: center; margin-bottom: 20px; }
-        h1 { color: var(--main-color); margin: 0 0 5px 0; }
+        .header { text-align: center; padding: 20px 0; width: 100%; background: white; box-shadow: 0 2px 10px rgba(0,0,0,0.05); margin-bottom: 20px;}
+        h1 { color: var(--main-color); margin: 0; font-size: 28px; font-style: italic; }
         
-        .connection-panel {
-            background: white;
-            padding: 20px;
-            border-radius: 12px;
-            box-shadow: 0 4px 10px rgba(0,0,0,0.1);
-            margin-bottom: 20px;
-            width: 100%;
-            max-width: 500px;
-            text-align: center;
-        }
-        .connection-panel input {
-            padding: 10px;
-            width: 60%;
-            border: 1px solid #ccc;
-            border-radius: 6px;
-            margin-right: 5px;
-        }
-        .connection-panel button {
-            padding: 10px 15px;
-            background-color: var(--main-color);
-            color: white;
-            border: none;
-            border-radius: 6px;
-            cursor: pointer;
-            font-weight: bold;
-        }
-        .id-display {
-            font-size: 18px;
-            font-weight: bold;
-            background: #eee;
-            padding: 5px 10px;
-            border-radius: 6px;
-            letter-spacing: 1px;
-            user-select: all;
-        }
+        /* Layar Koneksi & Capture */
+        .container { max-width: 1000px; width: 100%; padding: 0 20px; display: flex; flex-direction: column; align-items: center; }
+        .panel { background: var(--panel-bg); padding: 20px; border-radius: 16px; box-shadow: 0 4px 15px rgba(0,0,0,0.08); width: 100%; max-width: 500px; text-align: center; margin-bottom: 20px; }
+        
+        input[type="text"] { padding: 12px; width: 65%; border: 2px solid #eee; border-radius: 8px; font-size: 14px; outline: none; transition: 0.3s; }
+        input[type="text"]:focus { border-color: var(--main-color); }
+        button { padding: 12px 20px; background-color: var(--main-color); color: white; border: none; border-radius: 8px; cursor: pointer; font-weight: bold; font-size: 14px; transition: 0.2s; }
+        button:hover { opacity: 0.9; transform: translateY(-2px); }
+        button:disabled { background: #ccc; cursor: not-allowed; transform: none; }
+        
+        .id-display { font-size: 20px; font-weight: bold; background: #f8f8f8; padding: 10px 15px; border-radius: 8px; letter-spacing: 2px; display: inline-block; user-select: all; color: var(--main-color); border: 2px dashed #ddd;}
 
-        .camera-container {
-            display: flex;
-            gap: 10px;
-            justify-content: center;
-            margin-bottom: 20px;
-            position: relative;
-        }
-        .video-wrapper {
-            width: 300px;
-            height: 400px;
-            background: black;
-            border-radius: 12px;
-            overflow: hidden;
-            position: relative;
-            box-shadow: 0 4px 10px rgba(0,0,0,0.2);
-        }
-        video {
-            width: 100%;
-            height: 100%;
-            object-fit: cover;
-            transform: scaleX(-1);
-        }
-        .video-label {
-            position: absolute;
-            bottom: 10px;
-            left: 10px;
-            background: rgba(0,0,0,0.5);
-            color: white;
-            padding: 4px 8px;
-            border-radius: 4px;
-            font-size: 12px;
-        }
+        .camera-container { display: flex; gap: 15px; justify-content: center; position: relative; width: 100%; max-width: 700px; }
+        .video-wrapper { flex: 1; aspect-ratio: 3/4; background: black; border-radius: 16px; overflow: hidden; position: relative; box-shadow: 0 4px 15px rgba(0,0,0,0.2); }
+        video { width: 100%; height: 100%; object-fit: cover; transform: scaleX(-1); }
+        .video-label { position: absolute; bottom: 12px; left: 12px; background: rgba(0,0,0,0.6); color: white; padding: 6px 12px; border-radius: 20px; font-size: 12px; backdrop-filter: blur(4px); }
+        
+        .timer-overlay { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); font-size: 100px; color: white; font-weight: bold; text-shadow: 0 4px 20px rgba(0,0,0,0.6); z-index: 10; }
+        .flash { position: absolute; top: 0; left: 0; right: 0; bottom: 0; background: white; opacity: 0; pointer-events: none; transition: opacity 0.1s; z-index: 5; }
 
-        .controls { margin-bottom: 30px; }
-        #btn-capture {
-            padding: 15px 30px;
-            font-size: 18px;
-            background-color: var(--main-color);
-            color: white;
-            border: none;
-            border-radius: 30px;
-            cursor: pointer;
-            font-weight: bold;
-            box-shadow: 0 4px 10px rgba(233, 30, 99, 0.4);
-            display: none; /* Muncul setelah konek */
-        }
-        #btn-capture:disabled { background-color: #ccc; box-shadow: none; cursor: not-allowed; }
+        #btn-capture { font-size: 18px; padding: 15px 40px; border-radius: 30px; box-shadow: 0 4px 15px rgba(233, 30, 99, 0.4); margin-top: 20px; display: none; }
 
-        .timer-overlay {
-            position: absolute;
-            top: 50%;
-            left: 50%;
-            transform: translate(-50%, -50%);
-            font-size: 80px;
-            color: white;
-            font-weight: bold;
-            text-shadow: 0 4px 15px rgba(0,0,0,0.5);
-            z-index: 10;
-        }
-        .flash {
-            position: absolute;
-            top: 0; left: 0; right: 0; bottom: 0;
-            background: white;
-            opacity: 0;
-            pointer-events: none;
-            transition: opacity 0.1s;
-            z-index: 5;
-        }
+        /* EDITOR UI */
+        #screen-editor { display: none; width: 100%; max-width: 1200px; padding: 20px; gap: 20px; align-items: flex-start; flex-wrap: wrap; justify-content: center;}
+        
+        .editor-left { background: white; padding: 20px; border-radius: 16px; box-shadow: 0 8px 30px rgba(0,0,0,0.1); display: flex; justify-content: center; align-items: center; overflow: hidden;}
+        .canvas-container { border: 1px solid #eee; background: #fafafa; }
+        
+        .editor-right { background: white; border-radius: 16px; box-shadow: 0 8px 30px rgba(0,0,0,0.1); width: 100%; max-width: 400px; display: flex; flex-direction: column; overflow: hidden; }
+        
+        /* Tabs */
+        .tabs { display: flex; background: #f8f8f8; border-bottom: 2px solid #eee; }
+        .tab-btn { flex: 1; padding: 15px 10px; background: none; color: #666; border-radius: 0; font-size: 13px; border-bottom: 3px solid transparent; }
+        .tab-btn.active { color: var(--main-color); border-bottom-color: var(--main-color); background: white; }
+        
+        .tab-content { padding: 20px; display: none; max-height: 500px; overflow-y: auto; }
+        .tab-content.active { display: block; }
+        
+        /* Grid Stiker */
+        .sticker-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 15px; }
+        .sticker-item { font-size: 32px; cursor: pointer; text-align: center; transition: transform 0.2s; user-select: none; }
+        .sticker-item:hover { transform: scale(1.3); }
+        .sticker-category { font-weight: bold; font-size: 12px; color: #888; margin: 15px 0 10px 0; grid-column: 1 / -1; }
 
-        .strip-result {
-            background: white;
-            padding: 20px 20px 60px 20px;
-            box-shadow: 0 8px 20px rgba(0,0,0,0.15);
-            display: none;
-            flex-direction: column;
-            gap: 15px;
-            position: relative;
-        }
-        .strip-result canvas {
-            max-width: 100%;
-            border-radius: 4px;
-        }
-        .strip-text {
-            position: absolute;
-            bottom: 20px;
-            left: 0;
-            right: 0;
-            text-align: center;
-            font-family: 'Courier New', Courier, monospace;
-            font-weight: bold;
-            font-size: 18px;
-            color: #333;
-        }
-        #btn-download {
-            margin-top: 20px;
-            padding: 12px 24px;
-            background-color: #4CAF50;
-            color: white;
-            border: none;
-            border-radius: 8px;
-            cursor: pointer;
-            font-weight: bold;
-            display: none;
+        /* Grid Efek & Layout */
+        .effect-grid, .layout-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+        .box-btn { aspect-ratio: 1; background: #f0f0f0; border-radius: 12px; border: 2px solid transparent; cursor: pointer; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; font-size: 12px; color: #555; transition: 0.2s; }
+        .box-btn:hover, .box-btn.selected { border-color: var(--main-color); background: #ffeeff; color: var(--main-color); }
+        .box-btn.layout-btn { aspect-ratio: auto; padding: 15px 5px; }
+        .box-btn img { width: 40px; height: 40px; border-radius: 50%; object-fit: cover;}
+
+        /* Frame Colors */
+        .color-grid { display: flex; gap: 10px; margin-top: 15px; }
+        .color-dot { width: 35px; height: 35px; border-radius: 50%; cursor: pointer; border: 2px solid #ddd; transition: transform 0.2s; }
+        .color-dot:hover { transform: scale(1.1); }
+
+        .editor-footer { padding: 20px; border-top: 1px solid #eee; display: flex; gap: 10px; background: white;}
+        .editor-footer button { flex: 1; padding: 15px; font-size: 16px; }
+        #btn-download { background-color: var(--secondary-color); }
+        
+        /* Mobile Responsive */
+        @media (min-width: 900px) {
+            #screen-editor { flex-wrap: nowrap; }
+            .editor-left { flex: 1; }
         }
         #hidden-work-canvas { display: none; }
     </style>
@@ -170,67 +79,161 @@
 <body>
 
     <div class="header">
-        <h1>LDR Photobooth 💕</h1>
-        <p>Jarak bukan halangan buat foto bareng!</p>
+        <h1>LDR Photobooth Studio ✨</h1>
     </div>
 
-    <div class="connection-panel" id="panel-koneksi">
-        <p>Status: <span id="status-text" style="color: orange; font-weight: bold;">Menyiapkan ID...</span></p>
-        <div style="margin: 15px 0;">
-            <p style="margin: 0 0 5px 0;">Kirimkan ID ini ke pasanganmu:</p>
-            <span class="id-display" id="my-id">...</span>
+    <!-- SCREEN 1 & 2: SETUP & CAPTURE -->
+    <div id="screen-capture-flow" class="container">
+        <div class="panel" id="panel-koneksi">
+            <p style="color: #666; margin-top:0;">Status: <span id="status-text" style="color: orange; font-weight: bold;">Menyiapkan ID...</span></p>
+            <div style="background: #fafafa; padding: 15px; border-radius: 12px; margin-bottom: 15px;">
+                <p style="margin: 0 0 8px 0; font-size: 14px;">Kirimkan ID ini ke pasanganmu:</p>
+                <span class="id-display" id="my-id">...</span>
+            </div>
+            <p style="margin: 0 0 10px 0; font-size: 14px; font-weight: bold;">ATAU</p>
+            <div style="display: flex; gap: 10px;">
+                <input type="text" id="partner-id" placeholder="Masukkan ID pasangan...">
+                <button onclick="connectToPartner()">Gabung!</button>
+            </div>
+            
+            <hr style="border:0; border-top: 1px solid #eee; margin: 20px 0;">
+            <button onclick="testSoloMode()" style="background:#888; width: 100%;">Buka Editor (Mode Solo / Tes)</button>
         </div>
-        <hr style="border: 0; border-top: 1px solid #eee; margin: 15px 0;">
-        <p style="margin: 0 0 5px 0;">Atau gabung pakai ID pasanganmu:</p>
-        <div>
-            <input type="text" id="partner-id" placeholder="Masukkan ID pasangan...">
-            <button onclick="connectToPartner()">Gabung!</button>
-        </div>
-    </div>
 
-    <div class="camera-container">
-        <div class="video-wrapper">
-            <video id="local-video" autoplay playsinline muted></video>
-            <div class="video-label">Kamu</div>
-            <div class="flash" id="flash-local"></div>
+        <div class="camera-container" id="camera-view">
+            <div class="video-wrapper">
+                <video id="local-video" autoplay playsinline muted></video>
+                <div class="video-label">Kamu</div>
+                <div class="flash" id="flash-local"></div>
+            </div>
+            <div class="video-wrapper">
+                <video id="remote-video" autoplay playsinline></video>
+                <div class="video-label">Pasangan</div>
+                <div class="flash" id="flash-remote"></div>
+            </div>
+            <div class="timer-overlay" id="timer-display"></div>
         </div>
-        <div class="video-wrapper">
-            <video id="remote-video" autoplay playsinline></video>
-            <div class="video-label">Pasangan</div>
-            <div class="flash" id="flash-remote"></div>
-        </div>
-        <div class="timer-overlay" id="timer-display"></div>
-    </div>
 
-    <div class="controls">
         <button id="btn-capture" onclick="initiateCapture()">📸 Ambil 3 Foto Bersama!</button>
     </div>
 
-    <div class="strip-result" id="photo-strip">
-        <div class="strip-text">LDR MOMENTS</div>
-    </div>
-    <button id="btn-download" onclick="downloadStrip()">Simpan Photo Strip</button>
+    <!-- SCREEN 3: EDITOR (FABRIC.JS) -->
+    <div id="screen-editor">
+        <!-- Canvas Area -->
+        <div class="editor-left">
+            <canvas id="editor-canvas"></canvas>
+        </div>
+        
+        <!-- Tools Area -->
+        <div class="editor-right">
+            <div class="tabs">
+                <button class="tab-btn active" onclick="openTab('tab-layout')">Tata Letak</button>
+                <button class="tab-btn" onclick="openTab('tab-effects')">Efek & Filter</button>
+                <button class="tab-btn" onclick="openTab('tab-stickers')">Stiker Cinta</button>
+            </div>
 
+            <!-- Tab Layout -->
+            <div id="tab-layout" class="tab-content active">
+                <h4 style="margin-top:0;">Gaya Strip</h4>
+                <div class="layout-grid">
+                    <div class="box-btn layout-btn selected" onclick="changeLayout('3x2')">
+                        <div style="width:30px; height:40px; border:2px solid #999; display:flex; flex-wrap:wrap; gap:2px; padding:2px;">
+                            <div style="flex: 1 0 40%; background:#ccc;"></div><div style="flex: 1 0 40%; background:#ccc;"></div>
+                            <div style="flex: 1 0 40%; background:#ccc;"></div><div style="flex: 1 0 40%; background:#ccc;"></div>
+                            <div style="flex: 1 0 40%; background:#ccc;"></div><div style="flex: 1 0 40%; background:#ccc;"></div>
+                        </div>
+                        Grid 3x2
+                    </div>
+                    <div class="box-btn layout-btn" onclick="changeLayout('1x3')">
+                        <div style="width:20px; height:40px; border:2px solid #999; display:flex; flex-direction:column; gap:2px; padding:2px;">
+                            <div style="flex: 1; background:#ccc;"></div>
+                            <div style="flex: 1; background:#ccc;"></div>
+                            <div style="flex: 1; background:#ccc;"></div>
+                        </div>
+                        Strip Panjang
+                    </div>
+                </div>
+                
+                <h4>Warna Bingkai</h4>
+                <div class="color-grid">
+                    <div class="color-dot" style="background: #ffffff;" onclick="changeFrameColor('#ffffff')"></div>
+                    <div class="color-dot" style="background: #000000;" onclick="changeFrameColor('#000000')"></div>
+                    <div class="color-dot" style="background: #ffcce6;" onclick="changeFrameColor('#ffcce6')"></div>
+                    <div class="color-dot" style="background: #cce5ff;" onclick="changeFrameColor('#cce5ff')"></div>
+                    <div class="color-dot" style="background: #fff3cd;" onclick="changeFrameColor('#fff3cd')"></div>
+                </div>
+            </div>
+
+            <!-- Tab Effects -->
+            <div id="tab-effects" class="tab-content">
+                <div class="effect-grid">
+                    <div class="box-btn" onclick="applyFilter('none')">🚫<br>Normal</div>
+                    <div class="box-btn" onclick="applyFilter('grayscale')">⚫⚪<br>B&W</div>
+                    <div class="box-btn" onclick="applyFilter('sepia')">🤎<br>Sepia</div>
+                    <div class="box-btn" onclick="applyFilter('vintage')">🎞️<br>Vintage</div>
+                    <div class="box-btn" onclick="applyFilter('kodachrome')">📷<br>Koda</div>
+                    <div class="box-btn" onclick="applyFilter('polaroid')">📸<br>Polaroid</div>
+                </div>
+                <p style="font-size: 12px; color: #888; text-align:center; margin-top: 15px;">*Efek diterapkan pada foto.</p>
+            </div>
+
+            <!-- Tab Stickers -->
+            <div id="tab-stickers" class="tab-content">
+                <div class="sticker-grid">
+                    <div class="sticker-category">LOVE & HEARTS</div>
+                    <div class="sticker-item" onclick="addSticker('❤️')">❤️</div>
+                    <div class="sticker-item" onclick="addSticker('💖')">💖</div>
+                    <div class="sticker-item" onclick="addSticker('💕')">💕</div>
+                    <div class="sticker-item" onclick="addSticker('💘')">💘</div>
+                    <div class="sticker-item" onclick="addSticker('🫶')">🫶</div>
+                    
+                    <div class="sticker-category">CUTE & FUNNY</div>
+                    <div class="sticker-item" onclick="addSticker('👑')">👑</div>
+                    <div class="sticker-item" onclick="addSticker('✨')">✨</div>
+                    <div class="sticker-item" onclick="addSticker('🎀')">🎀</div>
+                    <div class="sticker-item" onclick="addSticker('🧸')">🧸</div>
+                    <div class="sticker-item" onclick="addSticker('🌸')">🌸</div>
+                    
+                    <div class="sticker-category">LDR ICONS</div>
+                    <div class="sticker-item" onclick="addSticker('✈️')">✈️</div>
+                    <div class="sticker-item" onclick="addSticker('🗺️')">🗺️</div>
+                    <div class="sticker-item" onclick="addSticker('📱')">📱</div>
+                    <div class="sticker-item" onclick="addSticker('💌')">💌</div>
+                    <div class="sticker-item" onclick="addSticker('💑')">💑</div>
+
+                    <div class="sticker-category">TEXT STICKERS (Klik 2x Edit)</div>
+                    <button style="grid-column: 1/-1; background:#f0f0f0; color:#333; box-shadow:none;" onclick="addTextSticker()">+ Tambah Teks Custom</button>
+                </div>
+            </div>
+
+            <div class="editor-footer">
+                <button id="btn-download" onclick="downloadMasterpiece()">Simpan Mahakarya 💾</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Hidden canvas untuk memotong gambar asli dari video -->
     <canvas id="hidden-work-canvas"></canvas>
 
     <script>
+        // --- VARIABEL GLOBAL ---
+        let localStream, peer, peerConnection;
+        let capturedRawPhotos = []; // Array of {me: imageElement, partner: imageElement}
+        let isSoloMode = false;
+        
+        // Fabric.js variables
+        let fCanvas;
+        let currentLayout = '3x2';
+        let currentFrameColor = '#ffffff';
+        let stripBackgroundObj = null;
+
+        // Element DOM
         const localVideo = document.getElementById('local-video');
         const remoteVideo = document.getElementById('remote-video');
-        const myIdDisplay = document.getElementById('my-id');
-        const statusText = document.getElementById('status-text');
-        const btnCapture = document.getElementById('btn-capture');
         const timerDisplay = document.getElementById('timer-display');
-        const photoStrip = document.getElementById('photo-strip');
-        const btnDownload = document.getElementById('btn-download');
-        
-        let localStream;
-        let peer;
-        let peerConnection; // data connection for syncing "SNAP"
+        const btnCapture = document.getElementById('btn-capture');
 
-        const totalPhotos = 3;
-        let photos = []; // Will store combined canvas dataURLs
-
-        // 1. Setup Camera
+        // --- 1. INISIALISASI KAMERA & PEERJS ---
         navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user', width: {ideal: 640}, height: {ideal: 480} }, audio: false })
             .then(stream => {
                 localStream = stream;
@@ -239,26 +242,19 @@
             })
             .catch(err => {
                 alert("Gagal akses kamera. Pastikan izin kamera diberikan.");
-                console.error(err);
             });
 
-        // 2. Init PeerJS
         function initPeer() {
             peer = new Peer(); 
-
             peer.on('open', id => {
-                myIdDisplay.innerText = id;
-                statusText.innerText = "Siap! Menunggu pasangan...";
-                statusText.style.color = "blue";
+                document.getElementById('my-id').innerText = id;
+                document.getElementById('status-text').innerText = "Siap! Menunggu pasangan...";
+                document.getElementById('status-text').style.color = "blue";
             });
 
-            // Menerima panggilan masuk (video & data)
-            peer.on('connection', conn => {
-                setupDataConnection(conn);
-            });
-
+            peer.on('connection', conn => setupDataConnection(conn));
             peer.on('call', call => {
-                call.answer(localStream); // Jawab dengan stream kita
+                call.answer(localStream);
                 call.on('stream', remoteStream => {
                     remoteVideo.srcObject = remoteStream;
                     weAreConnected();
@@ -266,18 +262,14 @@
             });
         }
 
-        // 3. Connect ke Pasangan (sebagai pemanggil)
         function connectToPartner() {
             const partnerId = document.getElementById('partner-id').value;
             if(!partnerId) return alert("Masukkan ID dulu!");
+            document.getElementById('status-text').innerText = "Menghubungkan...";
             
-            statusText.innerText = "Menghubungkan...";
-            
-            // Connect Data (untuk sinkronisasi tombol jepret)
             const conn = peer.connect(partnerId);
             setupDataConnection(conn);
 
-            // Connect Video
             const call = peer.call(partnerId, localStream);
             call.on('stream', remoteStream => {
                 remoteVideo.srcObject = remoteStream;
@@ -289,44 +281,48 @@
             peerConnection = conn;
             peerConnection.on('open', () => {
                 peerConnection.on('data', data => {
-                    if (data === 'START_CAPTURE') {
-                        startSequence(); // Pasangan mencet tombol, kita juga mulai
-                    }
+                    if (data === 'START_CAPTURE') startSequence();
                 });
             });
         }
 
         function weAreConnected() {
-            statusText.innerText = "Terhubung! 💕";
-            statusText.style.color = "green";
+            document.getElementById('status-text').innerText = "Terhubung! 💕";
+            document.getElementById('status-text').style.color = "green";
             document.getElementById('panel-koneksi').style.display = 'none';
             btnCapture.style.display = 'block';
         }
 
-        // 4. Proses Foto
+        // --- 2. LOGIKA CAPTURE (PROSES FOTO) ---
+        function testSoloMode() {
+            isSoloMode = true;
+            document.getElementById('panel-koneksi').style.display = 'none';
+            // Duplicate local video to remote for testing
+            remoteVideo.srcObject = localStream; 
+            btnCapture.style.display = 'block';
+        }
+
         function initiateCapture() {
             if(peerConnection && peerConnection.open) {
-                peerConnection.send('START_CAPTURE'); // Beri tahu pasangan
+                peerConnection.send('START_CAPTURE');
             }
             startSequence();
         }
 
         async function startSequence() {
             btnCapture.disabled = true;
-            photoStrip.innerHTML = '<div class="strip-text">LDR MOMENTS</div>'; // Reset strip
-            photoStrip.style.display = 'flex';
-            photos = [];
-            btnDownload.style.display = 'none';
-
-            for (let i = 0; i < totalPhotos; i++) {
+            capturedRawPhotos = [];
+            
+            for (let i = 0; i < 3; i++) {
                 await countdown(3);
-                captureCombinedFrame();
+                captureRawFrames(); // Simpan mentahan
                 await sleep(1000);
             }
             
-            btnCapture.innerText = "Ulangi Foto";
-            btnCapture.disabled = false;
-            btnDownload.style.display = 'block';
+            // Masuk ke Editor
+            document.getElementById('screen-capture-flow').style.display = 'none';
+            document.getElementById('screen-editor').style.display = 'flex';
+            initEditor();
         }
 
         function countdown(seconds) {
@@ -335,19 +331,14 @@
                 timerDisplay.innerText = count;
                 const iv = setInterval(() => {
                     count--;
-                    if(count > 0) {
-                        timerDisplay.innerText = count;
-                    } else {
-                        clearInterval(iv);
-                        timerDisplay.innerText = "";
-                        resolve();
-                    }
+                    if(count > 0) timerDisplay.innerText = count;
+                    else { clearInterval(iv); timerDisplay.innerText = ""; resolve(); }
                 }, 1000);
             });
         }
 
-        function captureCombinedFrame() {
-            // Animasi flash
+        function captureRawFrames() {
+            // Flash Effect
             document.getElementById('flash-local').style.opacity = 1;
             document.getElementById('flash-remote').style.opacity = 1;
             setTimeout(() => { 
@@ -355,106 +346,228 @@
                 document.getElementById('flash-remote').style.opacity = 0;
             }, 150);
 
-            // Canvas untuk menggabungkan dua video berdampingan (side-by-side)
+            // Ekstrak gambar dari video ke image object
+            const w = 480; const h = 640; // Rasio 3:4 portrait
             const canvas = document.getElementById('hidden-work-canvas');
             const ctx = canvas.getContext('2d');
-            
-            const w = 400; // lebar per foto
-            const h = 533; // tinggi per foto (rasio 3:4)
-            
-            canvas.width = w * 2 + 10; // dua foto + gap 10px di tengah
-            canvas.height = h;
+            canvas.width = w; canvas.height = h;
 
-            // Background canvas putih
-            ctx.fillStyle = '#ffffff';
-            ctx.fillRect(0, 0, canvas.width, canvas.height);
-
-            // Fungsi untuk menggambar video (dengan mirror)
-            function drawMirroredVideo(videoElem, x, y, width, height) {
+            function getVideoDataUrl(videoElem) {
                 ctx.save();
-                ctx.translate(x + width, y);
-                ctx.scale(-1, 1);
-                // Hitung crop tengah untuk video agar pas dengan rasio 3:4
+                ctx.translate(w, 0); ctx.scale(-1, 1); // Mirror
+                
                 const vidRasio = videoElem.videoWidth / videoElem.videoHeight;
-                const targetRasio = width / height;
+                const targetRasio = w / h;
                 let sx, sy, sWidth, sHeight;
 
                 if (vidRasio > targetRasio) {
-                    sHeight = videoElem.videoHeight;
-                    sWidth = sHeight * targetRasio;
-                    sx = (videoElem.videoWidth - sWidth) / 2;
-                    sy = 0;
+                    sHeight = videoElem.videoHeight; sWidth = sHeight * targetRasio;
+                    sx = (videoElem.videoWidth - sWidth) / 2; sy = 0;
                 } else {
-                    sWidth = videoElem.videoWidth;
-                    sHeight = sWidth / targetRasio;
-                    sx = 0;
-                    sy = (videoElem.videoHeight - sHeight) / 2;
+                    sWidth = videoElem.videoWidth; sHeight = sWidth / targetRasio;
+                    sx = 0; sy = (videoElem.videoHeight - sHeight) / 2;
                 }
                 
-                ctx.drawImage(videoElem, sx, sy, sWidth, sHeight, 0, 0, width, height);
+                ctx.drawImage(videoElem, sx, sy, sWidth, sHeight, 0, 0, w, h);
                 ctx.restore();
+                return canvas.toDataURL('image/jpeg', 0.9);
             }
 
-            // Gambar local video di kiri
-            if (localVideo.readyState >= 2) drawMirroredVideo(localVideo, 0, 0, w, h);
-            // Gambar remote video di kanan
-            if (remoteVideo.readyState >= 2) drawMirroredVideo(remoteVideo, w + 10, 0, w, h);
+            const meData = getVideoDataUrl(localVideo);
+            const partnerData = getVideoDataUrl(remoteVideo);
 
-            // Tampilkan ke layar
-            const dataUrl = canvas.toDataURL('image/jpeg', 0.9);
-            const img = document.createElement('img');
-            img.src = dataUrl;
-            photoStrip.insertBefore(img, photoStrip.lastElementChild);
-        }
-
-        // 5. Download Final Strip
-        function downloadStrip() {
-            html2canvas_or_manual_draw();
-        }
-
-        function html2canvas_or_manual_draw() {
-            // Karena kita mau kualitas bagus, kita gambar ulang semua frame ke satu canvas besar
-            const canvas = document.getElementById('hidden-work-canvas');
-            const ctx = canvas.getContext('2d');
+            const imgMe = new Image(); imgMe.src = meData;
+            const imgPartner = new Image(); imgPartner.src = partnerData;
             
-            const imgs = photoStrip.querySelectorAll('img');
-            if(imgs.length === 0) return;
+            capturedRawPhotos.push({ me: imgMe, partner: imgPartner });
+        }
 
+        // --- 3. EDITOR FABRIC.JS LOGIC ---
+        function initEditor() {
+            if(!fCanvas) {
+                fCanvas = new fabric.Canvas('editor-canvas', {
+                    preserveObjectStacking: true,
+                    selection: true
+                });
+            }
+            renderStripBackground();
+        }
+
+        // Fungsi menggambar ulang base strip berdasarkan Layout & Warna
+        function renderStripBackground() {
+            if (capturedRawPhotos.length === 0) return;
+
+            const baseCanvas = document.getElementById('hidden-work-canvas');
+            const ctx = baseCanvas.getContext('2d');
+            
             const padding = 40;
             const gap = 20;
             const bottomPadding = 120;
-            const frameW = imgs[0].width || 810;
-            const frameH = imgs[0].height || 533;
+            
+            const photoW = 400; 
+            const photoH = 533; 
 
-            canvas.width = frameW + (padding * 2);
-            canvas.height = (frameH * totalPhotos) + (gap * 2) + padding + bottomPadding;
+            // Hitung ukuran canvas berdasarkan layout
+            if (currentLayout === '3x2') {
+                baseCanvas.width = (photoW * 2) + gap + (padding * 2);
+                baseCanvas.height = (photoH * 3) + (gap * 2) + padding + bottomPadding;
+            } else if (currentLayout === '1x3') {
+                // Strip panjang (gabungan me + partner per kotak, atau cuma 1? Kita gabung bersebelahan kecil)
+                baseCanvas.width = (photoW * 2) + gap + (padding * 2);
+                baseCanvas.height = (photoH * 3) + (gap * 2) + padding + bottomPadding;
+                // Disamakan ukurannya untuk kemudahan, tapi bisa di custom.
+            }
 
-            ctx.fillStyle = '#ffffff';
-            ctx.fillRect(0, 0, canvas.width, canvas.height);
+            // Fill Frame Color
+            ctx.fillStyle = currentFrameColor;
+            ctx.fillRect(0, 0, baseCanvas.width, baseCanvas.height);
 
-            let loaded = 0;
-            imgs.forEach((imgElem, index) => {
-                const img = new Image();
-                img.onload = () => {
-                    const y = padding + (index * (frameH + gap));
-                    ctx.drawImage(img, padding, y, frameW, frameH);
-                    loaded++;
-                    if(loaded === totalPhotos) finishDownload(canvas, canvas.width, canvas.height);
-                };
-                img.src = imgElem.src;
+            // Draw Photos
+            capturedRawPhotos.forEach((photos, i) => {
+                const y = padding + (i * (photoH + gap));
+                if(currentLayout === '3x2' || currentLayout === '1x3') {
+                    // Me di kiri, Partner di Kanan
+                    ctx.drawImage(photos.me, padding, y, photoW, photoH);
+                    ctx.drawImage(photos.partner, padding + photoW + gap, y, photoW, photoH);
+                }
+            });
+
+            // Draw Logo / Text di bawah
+            ctx.fillStyle = (currentFrameColor === '#000000') ? '#ffffff' : '#333333';
+            ctx.font = 'bold 50px Courier New';
+            ctx.textAlign = 'center';
+            ctx.fillText('LDR MOMENTS', baseCanvas.width / 2, baseCanvas.height - 40);
+
+            // Masukkan ke Fabric
+            fabric.Image.fromURL(baseCanvas.toDataURL('image/jpeg', 1.0), function(img) {
+                // Hapus background lama jika ada
+                if (stripBackgroundObj) fCanvas.remove(stripBackgroundObj);
+                
+                stripBackgroundObj = img;
+                img.set({ selectable: false, evented: false, left: 0, top: 0 });
+                
+                // Sesuaikan ukuran Fabric canvas dengan gambar
+                // Scale down for UI viewing
+                const scale = 500 / baseCanvas.width; // max width UI 500px
+                fCanvas.setWidth(baseCanvas.width * scale);
+                fCanvas.setHeight(baseCanvas.height * scale);
+                
+                img.scale(scale);
+                fCanvas.add(img);
+                img.sendToBack();
+                fCanvas.renderAll();
             });
         }
 
-        function finishDownload(canvas, w, h) {
-            const ctx = canvas.getContext('2d');
-            ctx.fillStyle = '#333333';
-            ctx.font = 'bold 40px Courier New';
-            ctx.textAlign = 'center';
-            ctx.fillText('LDR MOMENTS', w / 2, h - 50);
+        // --- UI TOOLS: TABS ---
+        function openTab(tabId) {
+            document.querySelectorAll('.tab-content').forEach(el => el.classList.remove('active'));
+            document.querySelectorAll('.tab-btn').forEach(el => el.classList.remove('active'));
+            document.getElementById(tabId).classList.add('active');
+            event.target.classList.add('active');
+        }
+
+        // --- UI TOOLS: TATA LETAK ---
+        function changeLayout(layout) {
+            document.querySelectorAll('.layout-btn').forEach(el => el.classList.remove('selected'));
+            event.currentTarget.classList.add('selected');
+            currentLayout = layout;
+            renderStripBackground(); // Render ulang
+        }
+
+        function changeFrameColor(color) {
+            currentFrameColor = color;
+            renderStripBackground();
+        }
+
+        // --- UI TOOLS: STIKER ---
+        function addSticker(emoji) {
+            const text = new fabric.Text(emoji, {
+                left: fCanvas.width / 2,
+                top: fCanvas.height / 2,
+                fontSize: 60,
+                originX: 'center',
+                originY: 'center',
+                transparentCorners: false,
+                cornerColor: varMainColor(),
+                cornerStrokeColor: '#fff',
+                borderColor: varMainColor(),
+                cornerSize: 12,
+                padding: 5
+            });
+            fCanvas.add(text);
+            fCanvas.setActiveObject(text);
+        }
+
+        function addTextSticker() {
+            const text = new fabric.IText('Ketik Di Sini', {
+                left: fCanvas.width / 2,
+                top: fCanvas.height / 2,
+                fontFamily: 'Courier New',
+                fontWeight: 'bold',
+                fill: '#ff4081',
+                fontSize: 30,
+                originX: 'center',
+                originY: 'center',
+                transparentCorners: false,
+                cornerColor: varMainColor(),
+                borderColor: varMainColor(),
+                cornerSize: 12
+            });
+            fCanvas.add(text);
+            fCanvas.setActiveObject(text);
+        }
+
+        function varMainColor() { return '#ff4081'; }
+
+        // Hapus objek yang aktif jika tekan DELETE/BACKSPACE
+        document.addEventListener('keydown', function(e) {
+            if(e.key === 'Delete' || e.key === 'Backspace') {
+                const activeObj = fCanvas.getActiveObject();
+                if(activeObj && !activeObj.isEditing) {
+                    fCanvas.remove(activeObj);
+                }
+            }
+        });
+
+        // --- UI TOOLS: FILTER (Diterapkan ke Base Image) ---
+        function applyFilter(filterName) {
+            if(!stripBackgroundObj) return;
+            
+            stripBackgroundObj.filters = []; // Reset filters
+
+            let filter = null;
+            switch(filterName) {
+                case 'grayscale': filter = new fabric.Image.filters.Grayscale(); break;
+                case 'sepia': filter = new fabric.Image.filters.Sepia(); break;
+                case 'vintage': filter = new fabric.Image.filters.Vintage(); break;
+                case 'kodachrome': filter = new fabric.Image.filters.Kodachrome(); break;
+                case 'polaroid': filter = new fabric.Image.filters.Polaroid(); break;
+            }
+
+            if(filter) stripBackgroundObj.filters.push(filter);
+            stripBackgroundObj.applyFilters();
+            fCanvas.renderAll();
+        }
+
+        // --- DOWNLOAD ---
+        function downloadMasterpiece() {
+            // Hilangkan outline seleksi sebelum download
+            fCanvas.discardActiveObject();
+            fCanvas.renderAll();
+
+            // Agar resolusi tinggi, kita ekspor dengan multiplier (karena tadi di scale down)
+            const multiplier = fCanvas.width > 0 ? (1000 / fCanvas.width) : 2; 
+
+            const dataURL = fCanvas.toDataURL({
+                format: 'jpeg',
+                quality: 0.9,
+                multiplier: multiplier
+            });
 
             const link = document.createElement('a');
-            link.download = `LDR-Photobooth-${Date.now()}.jpg`;
-            link.href = canvas.toDataURL('image/jpeg', 0.9);
+            link.download = `LDR-Studio-${Date.now()}.jpg`;
+            link.href = dataURL;
             link.click();
         }
 

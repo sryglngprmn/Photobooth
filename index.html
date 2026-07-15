@@ -1,0 +1,464 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>LDR Photobooth Kita</title>
+    <script src="https://unpkg.com/peerjs@1.5.2/dist/peerjs.min.js"></script>
+    <style>
+        :root {
+            --bg-color: #fce4ec;
+            --main-color: #e91e63;
+            --text-color: #333;
+        }
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: var(--bg-color);
+            margin: 0;
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            color: var(--text-color);
+        }
+        .header { text-align: center; margin-bottom: 20px; }
+        h1 { color: var(--main-color); margin: 0 0 5px 0; }
+        
+        .connection-panel {
+            background: white;
+            padding: 20px;
+            border-radius: 12px;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.1);
+            margin-bottom: 20px;
+            width: 100%;
+            max-width: 500px;
+            text-align: center;
+        }
+        .connection-panel input {
+            padding: 10px;
+            width: 60%;
+            border: 1px solid #ccc;
+            border-radius: 6px;
+            margin-right: 5px;
+        }
+        .connection-panel button {
+            padding: 10px 15px;
+            background-color: var(--main-color);
+            color: white;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            font-weight: bold;
+        }
+        .id-display {
+            font-size: 18px;
+            font-weight: bold;
+            background: #eee;
+            padding: 5px 10px;
+            border-radius: 6px;
+            letter-spacing: 1px;
+            user-select: all;
+        }
+
+        .camera-container {
+            display: flex;
+            gap: 10px;
+            justify-content: center;
+            margin-bottom: 20px;
+            position: relative;
+        }
+        .video-wrapper {
+            width: 300px;
+            height: 400px;
+            background: black;
+            border-radius: 12px;
+            overflow: hidden;
+            position: relative;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.2);
+        }
+        video {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            transform: scaleX(-1);
+        }
+        .video-label {
+            position: absolute;
+            bottom: 10px;
+            left: 10px;
+            background: rgba(0,0,0,0.5);
+            color: white;
+            padding: 4px 8px;
+            border-radius: 4px;
+            font-size: 12px;
+        }
+
+        .controls { margin-bottom: 30px; }
+        #btn-capture {
+            padding: 15px 30px;
+            font-size: 18px;
+            background-color: var(--main-color);
+            color: white;
+            border: none;
+            border-radius: 30px;
+            cursor: pointer;
+            font-weight: bold;
+            box-shadow: 0 4px 10px rgba(233, 30, 99, 0.4);
+            display: none; /* Muncul setelah konek */
+        }
+        #btn-capture:disabled { background-color: #ccc; box-shadow: none; cursor: not-allowed; }
+
+        .timer-overlay {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            font-size: 80px;
+            color: white;
+            font-weight: bold;
+            text-shadow: 0 4px 15px rgba(0,0,0,0.5);
+            z-index: 10;
+        }
+        .flash {
+            position: absolute;
+            top: 0; left: 0; right: 0; bottom: 0;
+            background: white;
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.1s;
+            z-index: 5;
+        }
+
+        .strip-result {
+            background: white;
+            padding: 20px 20px 60px 20px;
+            box-shadow: 0 8px 20px rgba(0,0,0,0.15);
+            display: none;
+            flex-direction: column;
+            gap: 15px;
+            position: relative;
+        }
+        .strip-result canvas {
+            max-width: 100%;
+            border-radius: 4px;
+        }
+        .strip-text {
+            position: absolute;
+            bottom: 20px;
+            left: 0;
+            right: 0;
+            text-align: center;
+            font-family: 'Courier New', Courier, monospace;
+            font-weight: bold;
+            font-size: 18px;
+            color: #333;
+        }
+        #btn-download {
+            margin-top: 20px;
+            padding: 12px 24px;
+            background-color: #4CAF50;
+            color: white;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            font-weight: bold;
+            display: none;
+        }
+        #hidden-work-canvas { display: none; }
+    </style>
+</head>
+<body>
+
+    <div class="header">
+        <h1>LDR Photobooth 💕</h1>
+        <p>Jarak bukan halangan buat foto bareng!</p>
+    </div>
+
+    <div class="connection-panel" id="panel-koneksi">
+        <p>Status: <span id="status-text" style="color: orange; font-weight: bold;">Menyiapkan ID...</span></p>
+        <div style="margin: 15px 0;">
+            <p style="margin: 0 0 5px 0;">Kirimkan ID ini ke pasanganmu:</p>
+            <span class="id-display" id="my-id">...</span>
+        </div>
+        <hr style="border: 0; border-top: 1px solid #eee; margin: 15px 0;">
+        <p style="margin: 0 0 5px 0;">Atau gabung pakai ID pasanganmu:</p>
+        <div>
+            <input type="text" id="partner-id" placeholder="Masukkan ID pasangan...">
+            <button onclick="connectToPartner()">Gabung!</button>
+        </div>
+    </div>
+
+    <div class="camera-container">
+        <div class="video-wrapper">
+            <video id="local-video" autoplay playsinline muted></video>
+            <div class="video-label">Kamu</div>
+            <div class="flash" id="flash-local"></div>
+        </div>
+        <div class="video-wrapper">
+            <video id="remote-video" autoplay playsinline></video>
+            <div class="video-label">Pasangan</div>
+            <div class="flash" id="flash-remote"></div>
+        </div>
+        <div class="timer-overlay" id="timer-display"></div>
+    </div>
+
+    <div class="controls">
+        <button id="btn-capture" onclick="initiateCapture()">📸 Ambil 3 Foto Bersama!</button>
+    </div>
+
+    <div class="strip-result" id="photo-strip">
+        <div class="strip-text">LDR MOMENTS</div>
+    </div>
+    <button id="btn-download" onclick="downloadStrip()">Simpan Photo Strip</button>
+
+    <canvas id="hidden-work-canvas"></canvas>
+
+    <script>
+        const localVideo = document.getElementById('local-video');
+        const remoteVideo = document.getElementById('remote-video');
+        const myIdDisplay = document.getElementById('my-id');
+        const statusText = document.getElementById('status-text');
+        const btnCapture = document.getElementById('btn-capture');
+        const timerDisplay = document.getElementById('timer-display');
+        const photoStrip = document.getElementById('photo-strip');
+        const btnDownload = document.getElementById('btn-download');
+        
+        let localStream;
+        let peer;
+        let peerConnection; // data connection for syncing "SNAP"
+
+        const totalPhotos = 3;
+        let photos = []; // Will store combined canvas dataURLs
+
+        // 1. Setup Camera
+        navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user', width: {ideal: 640}, height: {ideal: 480} }, audio: false })
+            .then(stream => {
+                localStream = stream;
+                localVideo.srcObject = stream;
+                initPeer();
+            })
+            .catch(err => {
+                alert("Gagal akses kamera. Pastikan izin kamera diberikan.");
+                console.error(err);
+            });
+
+        // 2. Init PeerJS
+        function initPeer() {
+            peer = new Peer(); 
+
+            peer.on('open', id => {
+                myIdDisplay.innerText = id;
+                statusText.innerText = "Siap! Menunggu pasangan...";
+                statusText.style.color = "blue";
+            });
+
+            // Menerima panggilan masuk (video & data)
+            peer.on('connection', conn => {
+                setupDataConnection(conn);
+            });
+
+            peer.on('call', call => {
+                call.answer(localStream); // Jawab dengan stream kita
+                call.on('stream', remoteStream => {
+                    remoteVideo.srcObject = remoteStream;
+                    weAreConnected();
+                });
+            });
+        }
+
+        // 3. Connect ke Pasangan (sebagai pemanggil)
+        function connectToPartner() {
+            const partnerId = document.getElementById('partner-id').value;
+            if(!partnerId) return alert("Masukkan ID dulu!");
+            
+            statusText.innerText = "Menghubungkan...";
+            
+            // Connect Data (untuk sinkronisasi tombol jepret)
+            const conn = peer.connect(partnerId);
+            setupDataConnection(conn);
+
+            // Connect Video
+            const call = peer.call(partnerId, localStream);
+            call.on('stream', remoteStream => {
+                remoteVideo.srcObject = remoteStream;
+                weAreConnected();
+            });
+        }
+
+        function setupDataConnection(conn) {
+            peerConnection = conn;
+            peerConnection.on('open', () => {
+                peerConnection.on('data', data => {
+                    if (data === 'START_CAPTURE') {
+                        startSequence(); // Pasangan mencet tombol, kita juga mulai
+                    }
+                });
+            });
+        }
+
+        function weAreConnected() {
+            statusText.innerText = "Terhubung! 💕";
+            statusText.style.color = "green";
+            document.getElementById('panel-koneksi').style.display = 'none';
+            btnCapture.style.display = 'block';
+        }
+
+        // 4. Proses Foto
+        function initiateCapture() {
+            if(peerConnection && peerConnection.open) {
+                peerConnection.send('START_CAPTURE'); // Beri tahu pasangan
+            }
+            startSequence();
+        }
+
+        async function startSequence() {
+            btnCapture.disabled = true;
+            photoStrip.innerHTML = '<div class="strip-text">LDR MOMENTS</div>'; // Reset strip
+            photoStrip.style.display = 'flex';
+            photos = [];
+            btnDownload.style.display = 'none';
+
+            for (let i = 0; i < totalPhotos; i++) {
+                await countdown(3);
+                captureCombinedFrame();
+                await sleep(1000);
+            }
+            
+            btnCapture.innerText = "Ulangi Foto";
+            btnCapture.disabled = false;
+            btnDownload.style.display = 'block';
+        }
+
+        function countdown(seconds) {
+            return new Promise(resolve => {
+                let count = seconds;
+                timerDisplay.innerText = count;
+                const iv = setInterval(() => {
+                    count--;
+                    if(count > 0) {
+                        timerDisplay.innerText = count;
+                    } else {
+                        clearInterval(iv);
+                        timerDisplay.innerText = "";
+                        resolve();
+                    }
+                }, 1000);
+            });
+        }
+
+        function captureCombinedFrame() {
+            // Animasi flash
+            document.getElementById('flash-local').style.opacity = 1;
+            document.getElementById('flash-remote').style.opacity = 1;
+            setTimeout(() => { 
+                document.getElementById('flash-local').style.opacity = 0;
+                document.getElementById('flash-remote').style.opacity = 0;
+            }, 150);
+
+            // Canvas untuk menggabungkan dua video berdampingan (side-by-side)
+            const canvas = document.getElementById('hidden-work-canvas');
+            const ctx = canvas.getContext('2d');
+            
+            const w = 400; // lebar per foto
+            const h = 533; // tinggi per foto (rasio 3:4)
+            
+            canvas.width = w * 2 + 10; // dua foto + gap 10px di tengah
+            canvas.height = h;
+
+            // Background canvas putih
+            ctx.fillStyle = '#ffffff';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+            // Fungsi untuk menggambar video (dengan mirror)
+            function drawMirroredVideo(videoElem, x, y, width, height) {
+                ctx.save();
+                ctx.translate(x + width, y);
+                ctx.scale(-1, 1);
+                // Hitung crop tengah untuk video agar pas dengan rasio 3:4
+                const vidRasio = videoElem.videoWidth / videoElem.videoHeight;
+                const targetRasio = width / height;
+                let sx, sy, sWidth, sHeight;
+
+                if (vidRasio > targetRasio) {
+                    sHeight = videoElem.videoHeight;
+                    sWidth = sHeight * targetRasio;
+                    sx = (videoElem.videoWidth - sWidth) / 2;
+                    sy = 0;
+                } else {
+                    sWidth = videoElem.videoWidth;
+                    sHeight = sWidth / targetRasio;
+                    sx = 0;
+                    sy = (videoElem.videoHeight - sHeight) / 2;
+                }
+                
+                ctx.drawImage(videoElem, sx, sy, sWidth, sHeight, 0, 0, width, height);
+                ctx.restore();
+            }
+
+            // Gambar local video di kiri
+            if (localVideo.readyState >= 2) drawMirroredVideo(localVideo, 0, 0, w, h);
+            // Gambar remote video di kanan
+            if (remoteVideo.readyState >= 2) drawMirroredVideo(remoteVideo, w + 10, 0, w, h);
+
+            // Tampilkan ke layar
+            const dataUrl = canvas.toDataURL('image/jpeg', 0.9);
+            const img = document.createElement('img');
+            img.src = dataUrl;
+            photoStrip.insertBefore(img, photoStrip.lastElementChild);
+        }
+
+        // 5. Download Final Strip
+        function downloadStrip() {
+            html2canvas_or_manual_draw();
+        }
+
+        function html2canvas_or_manual_draw() {
+            // Karena kita mau kualitas bagus, kita gambar ulang semua frame ke satu canvas besar
+            const canvas = document.getElementById('hidden-work-canvas');
+            const ctx = canvas.getContext('2d');
+            
+            const imgs = photoStrip.querySelectorAll('img');
+            if(imgs.length === 0) return;
+
+            const padding = 40;
+            const gap = 20;
+            const bottomPadding = 120;
+            const frameW = imgs[0].width || 810;
+            const frameH = imgs[0].height || 533;
+
+            canvas.width = frameW + (padding * 2);
+            canvas.height = (frameH * totalPhotos) + (gap * 2) + padding + bottomPadding;
+
+            ctx.fillStyle = '#ffffff';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+            let loaded = 0;
+            imgs.forEach((imgElem, index) => {
+                const img = new Image();
+                img.onload = () => {
+                    const y = padding + (index * (frameH + gap));
+                    ctx.drawImage(img, padding, y, frameW, frameH);
+                    loaded++;
+                    if(loaded === totalPhotos) finishDownload(canvas, canvas.width, canvas.height);
+                };
+                img.src = imgElem.src;
+            });
+        }
+
+        function finishDownload(canvas, w, h) {
+            const ctx = canvas.getContext('2d');
+            ctx.fillStyle = '#333333';
+            ctx.font = 'bold 40px Courier New';
+            ctx.textAlign = 'center';
+            ctx.fillText('LDR MOMENTS', w / 2, h - 50);
+
+            const link = document.createElement('a');
+            link.download = `LDR-Photobooth-${Date.now()}.jpg`;
+            link.href = canvas.toDataURL('image/jpeg', 0.9);
+            link.click();
+        }
+
+        function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
+    </script>
+</body>
+</html>
